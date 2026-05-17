@@ -1,0 +1,46 @@
+name: Workflow Dispatch
+description: >
+  Trigger a workflow_dispatch event on a target repository.
+
+inputs:
+  target_repo:
+    description: "Target repository (e.g. org/repo)"
+    required: true
+  workflow_id:
+    description: "Workflow file name or ID (e.g. deploy.yml)"
+    required: true
+  ref:
+    description: "Branch or tag to run the workflow on (e.g. main)"
+    required: true
+  token:
+    description: "PAT with Actions (Read and write) permission on the target repository. Fine-grained PAT: Repository permissions > Actions > Read and write"
+    required: true
+  inputs:
+    description: "JSON object string to pass as workflow inputs"
+    required: false
+    default: "{}"
+
+runs:
+  using: composite
+  steps:
+    - name: Dispatch workflow_dispatch
+      shell: bash
+      run: |
+        BODY=$(jq -n \
+          --arg ref "${{ inputs.ref }}" \
+          --argjson inputs '${{ inputs.inputs }}' \
+          '{ref: $ref, inputs: $inputs}')
+
+        HTTP_STATUS=$(curl -sf -o /dev/null -w "%{http_code}" \
+          -X POST \
+          -H "Authorization: Bearer ${{ inputs.token }}" \
+          -H "Accept: application/vnd.github.v3+json" \
+          "https://api.github.com/repos/${{ inputs.target_repo }}/actions/workflows/${{ inputs.workflow_id }}/dispatches" \
+          -d "$BODY")
+
+        if [[ "$HTTP_STATUS" != "204" ]]; then
+          echo "Dispatch failed with HTTP $HTTP_STATUS" >&2
+          exit 1
+        fi
+
+        echo "Dispatched '${{ inputs.workflow_id }}' on ${{ inputs.target_repo }} (ref: ${{ inputs.ref }})"
