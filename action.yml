@@ -20,6 +20,7 @@ inputs:
     required: false
     default: "{}"
 
+
 runs:
   using: composite
   steps:
@@ -31,7 +32,7 @@ runs:
           --argjson inputs '${{ inputs.inputs }}' \
           '{ref: $ref, inputs: $inputs}')
 
-        HTTP_STATUS=$(curl -sf -o /dev/null -w "%{http_code}" \
+        HTTP_STATUS=$(curl -sf -o result_curl.txt -w "%{http_code}" \
           -X POST \
           -H "Authorization: Bearer ${{ inputs.token }}" \
           -H "Accept: application/vnd.github.v3+json" \
@@ -44,3 +45,8 @@ runs:
         fi
 
         echo "Dispatched '${{ inputs.workflow_id }}' on ${{ inputs.target_repo }} (ref: ${{ inputs.ref }})"
+
+    - name: check failure
+      shell: bash
+      if: failure()
+      run: cat result_curl.txt
